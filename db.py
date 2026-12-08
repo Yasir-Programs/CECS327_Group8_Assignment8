@@ -80,6 +80,23 @@ class Source:
             cur.execute(query)
             return {uid: to_utc(ts) for uid, ts in cur.fetchall()}
 
+    def accounts(self) -> dict:
+        """uid -> set of DataNiz account emails (topic prefix before the first '/')."""
+        from psycopg2 import sql
+        c = self.c
+        query = sql.SQL("SELECT DISTINCT {uid}, split_part({topic}, '/', 1) FROM {tbl}").format(
+            uid=self._uid(),
+            topic=sql.Identifier(c.get("topic_col", "topic")),
+            tbl=self._table(),
+        )
+        with closing(self._connect()) as conn, conn.cursor() as cur:
+            cur.execute(query)
+            out = {}
+            for uid, account in cur.fetchall():
+                if uid and account:
+                    out.setdefault(uid, set()).add(account.lower())
+            return out
+
     def metadata(self) -> list:
         """All rows of the DataNiz metadata table as dicts."""
         from psycopg2 import sql
